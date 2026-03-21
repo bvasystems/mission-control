@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guardApiRoute } from "@/lib/apiAuth";
+import { spawn } from "child_process";
+import path from "path";
+
+const WORKSPACE = process.env.WORKSPACE_DIR || "/root/.openclaw/workspace";
 
 // POST /api/squads/[id]/run — inicia uma execução do squad
 // João aprova com APROVADO_SQUAD | <nome>, Jota chama este endpoint
@@ -80,6 +84,30 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
        WHERE squad_id = $1`,
       [id]
     );
+
+    // Dispara orquestrador em background (fire-and-forget)
+    const orchestratorPath = path.join(WORKSPACE, "scripts", "run-squad.py");
+    const mcToken = process.env.MC_API_TOKEN || process.env.MC_TOKEN || "";
+    const orchEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      // Usa loopback para evitar Cloudflare e garantir token correto
+      MC_URL:       "http://localhost:3000",
+      MC_TOKEN:     mcToken,
+      BRIDGE_URL:   process.env.BRIDGE_URL   || "http://localhost:8788",
+      BRIDGE_TOKEN: process.env.BRIDGE_TOKEN || "",
+      PATH:         process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    };
+    const child = spawn("python3", [orchestratorPath, "--squad-id", id, "--run-id", String(run.id)], {
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: orchEnv,
+    });
+
+    child.stdout?.on("data", (d: Buffer) => console.log(`[squad-orch][${id}]`, d.toString().trim()));
+    child.stderr?.on("data", (d: Buffer) => console.error(`[squad-orch][${id}] ERR`, d.toString().trim()));
+    child.unref();
+
+    console.log(`[squads/run] orquestrador disparado para squad ${id}, run ${run.id}, pid ${child.pid}`);
 
     return NextResponse.json({ run, squad: { id, name: squad.name, status: "active" } }, { status: 201 });
   } catch (e) {
