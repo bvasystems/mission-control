@@ -143,11 +143,14 @@ export interface RenderState {
   agentFlash: Map<string, number>;   // agentId → flash end timestamp
   agentUnread: Map<string, string>;  // agentId → preview text (persists until viewed)
   alertRooms: Map<string, string>;
+  agentSummons: Map<string, string>; // agentId → roomId (convocação temporária, ex: RH)
   particles: Particle[];
   cameraX: number;
   cameraY: number;
   time: number;
   lastTime: number;
+  // Agentes dinâmicos (substituem AGENTS estático quando preenchido)
+  dynamicAgents?: AgentConfig[];
 }
 
 interface Particle {
@@ -2482,10 +2485,18 @@ function isWalkable(x: number, y: number): boolean {
   return false;
 }
 
+// Resolve array de agentes: usa dinâmicos se disponíveis, senão estático
+function resolveAgents(state: RenderState): AgentConfig[] {
+  return state.dynamicAgents && state.dynamicAgents.length > 0
+    ? state.dynamicAgents
+    : AGENTS;
+}
+
 export function updateAgentMovement(state: RenderState, deltaMs: number) {
   const deltaSec = deltaMs / 1000;
 
-  for (const agent of AGENTS) {
+  const _agents = resolveAgents(state);
+  for (const agent of _agents) {
     let anim = state.agentAnims.get(agent.id);
     if (!anim) {
       anim = {
@@ -2655,6 +2666,9 @@ export function renderOffice(ctx: CanvasRenderingContext2D, state: RenderState) 
   const delta = state.lastTime > 0 ? state.time - state.lastTime : 16;
   state.lastTime = state.time;
 
+  // Resolve agentes (dinâmicos ou estáticos)
+  const activeAgents = resolveAgents(state);
+
   // Update movement
   updateAgentMovement(state, delta);
 
@@ -2664,7 +2678,7 @@ export function renderOffice(ctx: CanvasRenderingContext2D, state: RenderState) 
   state.nearbyHotspot = null;
   if (joaoAnim) {
     let minDist = PROXIMITY_RANGE;
-    for (const agent of AGENTS) {
+    for (const agent of resolveAgents(state)) {
       if (agent.id === "joao") continue;
       const anim = state.agentAnims.get(agent.id);
       if (!anim) continue;
@@ -2783,7 +2797,7 @@ export function renderOffice(ctx: CanvasRenderingContext2D, state: RenderState) 
   }
 
   // Characters — sort by Y for proper overlap
-  const sortedAgents = [...AGENTS].sort((a, b) => {
+  const sortedAgents = [...activeAgents].sort((a, b) => {
     const animA = state.agentAnims.get(a.id);
     const animB = state.agentAnims.get(b.id);
     return (animA?.y ?? a.spawnY) - (animB?.y ?? b.spawnY);
@@ -2983,7 +2997,7 @@ function drawMiniMap(ctx: CanvasRenderingContext2D, state: RenderState) {
   }
 
   // Agents as colored dots
-  for (const agent of AGENTS) {
+for (const agent of resolveAgents(state)) {
     const anim = state.agentAnims.get(agent.id);
     if (!anim) continue;
     const ax = mmX + anim.x * scale;
@@ -3022,7 +3036,7 @@ export function hitTestAgent(mx: number, my: number, state: RenderState): AgentC
   // Account for camera offset
   const wmx = mx + state.cameraX;
   const wmy = my + state.cameraY;
-  for (const agent of AGENTS) {
+  for (const agent of resolveAgents(state)) {
     const anim = state.agentAnims.get(agent.id);
     if (!anim) continue;
     const dx = wmx - anim.x;

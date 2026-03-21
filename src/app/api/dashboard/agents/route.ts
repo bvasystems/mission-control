@@ -16,6 +16,8 @@ export async function GET() {
         a.messages_24h,
         a.errors_24h,
         a.updated_at,
+        a.summoned_to,
+        a.summoned_until,
         s.reliability_score,
         s.reliability_meta
       FROM agents_status a

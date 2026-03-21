@@ -14,6 +14,8 @@ export interface Agent {
   errors_24h: number;
   reliability_score: number | null;
   updated_at: string;
+  summoned_to?: string | null;
+  summoned_until?: string | null;
 }
 
 export function useAgents() {
@@ -108,5 +110,16 @@ export interface Task {
 export function useTasks() {
   return useSWR<Task[]>("/api/dashboard/tasks", fetcher, {
     refreshInterval: 30_000,
+  });
+}
+
+// ── Agent Configs (estáticos + dinâmicos provisionados) ──────────────────────
+export { type AgentConfig } from "../config/office-map";
+import type { AgentConfig } from "../config/office-map";
+
+export function useAgentConfigs() {
+  return useSWR<AgentConfig[]>("/api/office/agents-config", fetcher, {
+    refreshInterval: 60_000, // Raro mudar — 1 min é suficiente
+    revalidateOnFocus: false,
   });
 }

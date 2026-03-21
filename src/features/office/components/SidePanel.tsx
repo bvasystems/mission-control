@@ -100,13 +100,6 @@ function AgentDetailPanel({ agentId }: { agentId: string }) {
   const { data: agents } = useAgents();
   const { data: allTasks } = useTasks();
   const normalizedId = normalizeName(agentId);
-  const { data: history, isLoading: historyLoading } = useDispatchHistory(normalizedId);
-  const { send, sending, error: sendError } = useSendDispatch();
-  const { commandDraft, setCommandDraft } = useOfficeStore();
-  const [showTaskPicker, setShowTaskPicker] = useState(false);
-  const [showInfo, setShowInfo] = useState(false);
-  const [lastSent, setLastSent] = useState<string | null>(null);
-  const chatEndRef = useRef<HTMLDivElement>(null);
 
   const agent = agents?.find(
     (a) => normalizeName(a.name) === normalizeName(agentId)
@@ -115,6 +108,16 @@ function AgentDetailPanel({ agentId }: { agentId: string }) {
         || (normalizeName(agentId) === "faisca" && ["jota", "faisca"].includes(normalizeName(a.name)))
         || (normalizeName(agentId) === "faisca" && ["jota", "faisca"].includes(normalizeName(a.id)))
   );
+
+  // Use agent name (lowercase) for dispatch lookup — dispatches are keyed by name, not ID
+  const dispatchKey = agent ? normalizeName(agent.name) : normalizedId;
+  const { data: history, isLoading: historyLoading } = useDispatchHistory(dispatchKey);
+  const { send, sending, error: sendError } = useSendDispatch();
+  const { commandDraft, setCommandDraft } = useOfficeStore();
+  const [showTaskPicker, setShowTaskPicker] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [lastSent, setLastSent] = useState<string | null>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });

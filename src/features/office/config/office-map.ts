@@ -37,13 +37,18 @@ export { WALL_H };
 //
 //  ┌──────────────┬──────────────┬────────────────────┐
 //  │  Recepção    │  Diretoria   │  Sala de Reunião   │  Row 1: y=40..310
-//  │  (300x270)   │  (340x270)   │  (400x270)         │
+//  │  (340x270)   │  (380x270)   │  (520x270)         │
 //  └──────────────┴──────────────┴────────────────────┘
 //        corridor strip y=310..360
 //  ┌────────────────────┬──────────────┬──────────────┐
 //  │  Desenvolvimento   │  Operações   │    Copa      │  Row 2: y=360..620
-//  │  (500x260)         │  (340x260)   │  (260x260)   │
+//  │  (540x260)         │  (380x260)   │  (320x260)   │
 //  └────────────────────┴──────────────┴──────────────┘
+//        corridor strip y=620..660
+//  ┌──────────────┬──────────────┬──────────────────────┐
+//  │  Salão Jogos │    RH        │  Jardim              │  Row 3: y=660..860
+//  │  (500x200)   │  (280x200)   │  (460x200)           │
+//  └──────────────┴──────────────┴──────────────────────┘
 
 export const ROOMS: Room[] = [
   // ── Row 1 ───────────────────────────────────────────────────────────────────
@@ -131,15 +136,27 @@ export const ROOMS: Room[] = [
     ],
   },
   {
+    id: "rh", label: "RH",
+    x: 580, y: 660, w: 280, h: 200,
+    floorColor: "#2e1a2e", floorAccent: "#3a2240", floorType: "carpet",
+    wallColor: "#7a4a8a", wallTop: "#9a6aaa",
+    labelColor: "#f0abfc",
+    doors: [
+      { side: "left", offset: 80, width: 55 },
+      { side: "right", offset: 80, width: 55 },
+      { side: "top", offset: 110, width: 55 },
+    ],
+  },
+  {
     id: "jardim", label: "Jardim",
-    x: 580, y: 660, w: 780, h: 200,
+    x: 900, y: 660, w: 460, h: 200,
     floorColor: "#1a2e1a", floorAccent: "#223a20", floorType: "stone",
     wallColor: "#3a5a3a", wallTop: "#5a7a5a",
     labelColor: "#86efac",
     doors: [
       { side: "left", offset: 80, width: 55 },
-      { side: "top", offset: 200, width: 55 },
-      { side: "top", offset: 500, width: 55 },
+      { side: "top", offset: 100, width: 55 },
+      { side: "top", offset: 300, width: 55 },
     ],
   },
 ];
@@ -307,54 +324,59 @@ export const FURNITURE: Furniture[] = [
   { type: "water-cooler",  x: 490, y: 820, w: 16,  h: 28 },
   { type: "trash-can",     x: 50,  y: 840, w: 14,  h: 16 },
 
-  // ═══════════════════ Jardim (580,660 → 1360,860) ══════════════════════════
-  // Pathways (rugs used as stone paths)
-  { type: "rug",           x: 680, y: 730, w: 560, h: 20, color: "#3a3a2a" },
-  { type: "rug",           x: 850, y: 700, w: 20,  h: 60, color: "#3a3a2a" },
-  { type: "rug",           x: 1080, y: 700, w: 20, h: 60, color: "#3a3a2a" },
+  // ═══════════════════ RH (580,660 → 860,860) ═════════════════════════════════
+  // Recepção/entrevista — mesa central com cadeiras
+  { type: "rug",           x: 595, y: 700, w: 240, h: 130, color: "#4a2a5a" },
+  { type: "desk",          x: 620, y: 720, w: 80,  h: 38 },
+  { type: "monitor",       x: 635, y: 715, w: 28,  h: 12 },
+  { type: "chair",         x: 650, y: 768, w: 22,  h: 22 },  // cadeira do recrutador
+  { type: "chair",         x: 730, y: 740, w: 20,  h: 20 },  // cadeira candidato 1
+  { type: "chair",         x: 730, y: 780, w: 20,  h: 20 },  // cadeira candidato 2
+  { type: "bookshelf",     x: 590, y: 678, w: 70,  h: 20 },  // arquivos/pasta de candidatos
+  { type: "filing-cabinet", x: 800, y: 685, w: 28, h: 38 },
+  { type: "plant",         x: 835, y: 675, w: 16,  h: 20 },
+  { type: "plant",         x: 590, y: 820, w: 14,  h: 18 },
+  { type: "lamp",          x: 712, y: 710, w: 10,  h: 20 },
+  { type: "painting",      x: 680, y: 670, w: 60,  h: 28, variant: 0 },
+  { type: "trash-can",     x: 838, y: 830, w: 12,  h: 14 },
 
-  // Trees — varied sizes, spread out
-  { type: "potted-tree",   x: 610, y: 685, w: 36,  h: 48 },
-  { type: "potted-tree",   x: 740, y: 675, w: 32,  h: 44 },
-  { type: "potted-tree",   x: 980, y: 680, w: 34,  h: 46 },
-  { type: "potted-tree",   x: 1200, y: 675, w: 30, h: 42 },
-  { type: "potted-tree",   x: 1310, y: 685, w: 36, h: 48 },
+  // ═══════════════════ Jardim (900,660 → 1360,860) ══════════════════════════
+  // Pathways
+  { type: "rug",           x: 920, y: 730, w: 420, h: 20, color: "#3a3a2a" },
+  { type: "rug",           x: 1060, y: 700, w: 20, h: 60, color: "#3a3a2a" },
+  { type: "rug",           x: 1220, y: 700, w: 20, h: 60, color: "#3a3a2a" },
 
-  // Garden beds (small plants in clusters)
-  { type: "plant",         x: 660, y: 710, w: 16,  h: 20 },
-  { type: "plant",         x: 680, y: 715, w: 14,  h: 18 },
-  { type: "plant",         x: 700, y: 708, w: 16,  h: 20 },
-  { type: "plant",         x: 1120, y: 710, w: 16, h: 20 },
-  { type: "plant",         x: 1140, y: 715, w: 14, h: 18 },
-  { type: "plant",         x: 1160, y: 708, w: 16, h: 20 },
-  { type: "plant-big",     x: 900, y: 700, w: 24,  h: 30 },
+  // Trees
+  { type: "potted-tree",   x: 910, y: 678, w: 36,  h: 48 },
+  { type: "potted-tree",   x: 1010, y: 672, w: 32, h: 44 },
+  { type: "potted-tree",   x: 1160, y: 675, w: 34, h: 46 },
+  { type: "potted-tree",   x: 1300, y: 678, w: 30, h: 42 },
 
-  // Seating area 1 — wooden benches with table
-  { type: "couch",         x: 780, y: 755, w: 90, h: 34, color: "#5a4a2a" },
-  { type: "coffee-table",  x: 800, y: 800, w: 50,  h: 20 },
-  { type: "plant",         x: 760, y: 760, w: 14,  h: 18 },
-  { type: "lamp",          x: 756, y: 780, w: 10,  h: 20 },
+  // Garden beds
+  { type: "plant",         x: 950, y: 710, w: 16,  h: 20 },
+  { type: "plant",         x: 970, y: 715, w: 14,  h: 18 },
+  { type: "plant",         x: 1260, y: 710, w: 16, h: 20 },
+  { type: "plant",         x: 1280, y: 715, w: 14, h: 18 },
+  { type: "plant-big",     x: 1100, y: 695, w: 24, h: 30 },
 
-  // Seating area 2 — green benches with table
-  { type: "couch",         x: 1040, y: 755, w: 90, h: 34, color: "#3a6a3a" },
-  { type: "coffee-table",  x: 1060, y: 800, w: 50, h: 20 },
-  { type: "plant",         x: 1135, y: 760, w: 14, h: 18 },
-  { type: "lamp",          x: 1138, y: 780, w: 10, h: 20 },
+  // Seating area
+  { type: "couch",         x: 1000, y: 755, w: 90, h: 34, color: "#5a4a2a" },
+  { type: "coffee-table",  x: 1020, y: 800, w: 50, h: 20 },
+  { type: "plant",         x: 980,  y: 760, w: 14, h: 18 },
+  { type: "lamp",          x: 978,  y: 780, w: 10, h: 20 },
 
-  // Pond/aquarium feature
-  { type: "aquarium",      x: 920, y: 765, w: 80, h: 40 },
+  // Pond/aquarium
+  { type: "aquarium",      x: 1170, y: 765, w: 80, h: 40 },
 
-  // Bottom row — more plants and flowers
-  { type: "plant-big",     x: 640, y: 825, w: 24,  h: 32 },
-  { type: "plant-big",     x: 1250, y: 825, w: 24, h: 32 },
-  { type: "plant",         x: 780, y: 835, w: 14,  h: 18 },
-  { type: "plant",         x: 820, y: 838, w: 12,  h: 16 },
-  { type: "plant",         x: 1100, y: 835, w: 14, h: 18 },
-  { type: "plant",         x: 1140, y: 838, w: 12, h: 16 },
+  // Bottom row
+  { type: "plant-big",     x: 920,  y: 825, w: 24, h: 32 },
+  { type: "plant-big",     x: 1310, y: 825, w: 24, h: 32 },
+  { type: "plant",         x: 1040, y: 835, w: 14, h: 18 },
+  { type: "plant",         x: 1270, y: 835, w: 12, h: 16 },
 
-  // Decorative elements
-  { type: "trash-can",     x: 870, y: 840, w: 12,  h: 14 },
-  { type: "water-cooler",  x: 1290, y: 760, w: 14, h: 24 },
+  // Decorative
+  { type: "trash-can",     x: 1120, y: 840, w: 12, h: 14 },
+  { type: "water-cooler",  x: 1340, y: 760, w: 14, h: 24 },
 ];
 
 // ── Hotspots ──────────────────────────────────────────────────────────────────
@@ -424,6 +446,7 @@ export const AGENTS: AgentConfig[] = [
 
 // ── Idle spots (where agents hang out when not working) ──────────────────────
 
+// RH não é sala de passeio — agentes só vão lá quando convocados (promoção/rebaixamento)
 export const IDLE_ROOMS = ["copa", "recepcao", "salao-jogos", "jardim"] as const;
 
 export const IDLE_SPOTS: Record<string, Array<{ x: number; y: number }>> = {
@@ -446,11 +469,15 @@ export const IDLE_SPOTS: Record<string, Array<{ x: number; y: number }>> = {
     { x: 350, y: 730 },   // bookshelf area
   ],
   jardim: [
-    { x: 825, y: 740 },   // path near bench 1
-    { x: 1085, y: 740 },  // path near bench 2
-    { x: 960, y: 740 },   // center path by pond
-    { x: 700, y: 740 },   // path near garden bed
-    { x: 1170, y: 740 },  // path near garden bed 2
+    { x: 1050, y: 760 },  // bench
+    { x: 1200, y: 790 },  // near pond
+    { x: 950,  y: 750 },  // path near garden
+    { x: 1280, y: 750 },  // path near garden 2
+  ],
+  rh: [
+    { x: 660, y: 760 },   // mesa do recrutador
+    { x: 740, y: 750 },   // cadeiras de candidato
+    { x: 700, y: 810 },   // área de espera
   ],
 };
 

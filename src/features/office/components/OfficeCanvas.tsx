@@ -9,14 +9,14 @@ import {
   setAgentTarget,
   CANVAS_W,
   CANVAS_H,
-  AGENTS,
+  AGENTS as AGENTS_STATIC,
   type RenderState,
   type AgentStatus,
   type AgentDispatchIndicator,
 } from "../engine/OfficeRenderer";
 import { getRoomCenter, getIdleSpot, HOTSPOTS } from "../config/office-map";
 import { useOfficeStore, type PanelType } from "../store";
-import { useAgents, useIncidents, useTasks } from "../hooks/useOfficeData";
+import { useAgents, useIncidents, useTasks, useAgentConfigs } from "../hooks/useOfficeData";
 import { useAllDispatches } from "../hooks/useDispatch";
 import { determineRoom } from "../engine/roomAssignment";
 import type { AgentActivity } from "../types";
@@ -67,6 +67,7 @@ export function OfficeCanvas() {
     agentFlash: new Map(),
     agentUnread: new Map(),
     alertRooms: new Map(),
+    agentSummons: new Map(),
     particles: [],
     cameraX: 0,
     cameraY: 0,
@@ -75,12 +76,44 @@ export function OfficeCanvas() {
   });
 
   const { data: agents } = useAgents();
+  const { data: agentConfigs } = useAgentConfigs();
+
+  // Usar configs dinâmicas se disponíveis, senão fallback para AGENTS estático
+  const AGENTS = agentConfigs ?? AGENTS_STATIC;
+
+  // Sincronizar agentes dinâmicos no RenderState para o renderer usar
+  useEffect(() => {
+    if (agentConfigs && agentConfigs.length > 0) {
+      stateRef.current.dynamicAgents = agentConfigs;
+    }
+  }, [agentConfigs]);
+
+  // Sincronizar convocações (summoned_to) do banco para o RenderState
+  useEffect(() => {
+    if (!agents) return;
+    const now = Date.now();
+    const summons = new Map<string, string>();
+    for (const agent of agents) {
+      const until = agent.summoned_until ? new Date(agent.summoned_until).getTime() : null;
+      if (agent.summoned_to && (!until || until > now)) {
+        summons.set(agent.id, agent.summoned_to);
+      }
+    }
+    stateRef.current.agentSummons = summons;
+  }, [agents]);
   const { data: dispatches } = useAllDispatches();
   const { data: incidents } = useIncidents();
   const { data: tasks } = useTasks();
   const { openPanel, closePanel, selectAgent, setHoveredEntity } = useOfficeStore();
   const selectedAgentId = useOfficeStore((s) => s.selectedAgentId);
   const meetingAgents = useOfficeStore((s) => s.meetingAgents);
+  const isMeetingAgent = (id: string) => {
+    const n = id.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (["faisca", "jota", "main"].includes(n)) {
+      return meetingAgents.some((m) => ["faisca", "jota", "main"].includes(m.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
+    }
+    return meetingAgents.includes(id);
+  };
 
   useEffect(() => { stateRef.current.selectedEntity = selectedAgentId; }, [selectedAgentId]);
 
@@ -169,7 +202,7 @@ export function OfficeCanvas() {
 
     for (const agentCfg of AGENTS) {
       const isJoao = agentCfg.id === "joao";
-      const isInMeeting = meetingAgents.includes(agentCfg.id);
+      const isInMeeting = isMeetingAgent(agentCfg.id);
 
       // João is player-controlled EXCEPT when called to meeting
       if (isJoao && !isInMeeting) continue;
@@ -194,9 +227,10 @@ export function OfficeCanvas() {
       // Room assignment — only meeting or department
       const targetRoom = determineRoom(agentCfg, {
         status: statusData?.status ?? "idle",
-        isInMeeting: meetingAgents.includes(agentCfg.id),
+        isInMeeting: isMeetingAgent(agentCfg.id),
         hasActiveTasks: agentTasks.length > 0,
         hasActiveDispatch: dispatchData?.hasActive ?? false,
+        summonedToRoom: state.agentSummons.get(agentCfg.id),
       });
 
       if (targetRoom === agentCfg.defaultRoom) {
