@@ -18,6 +18,7 @@ import { getRoomCenter, getIdleSpot, HOTSPOTS } from "../config/office-map";
 import { useOfficeStore, type PanelType } from "../store";
 import { useAgents, useIncidents, useTasks, useAgentConfigs } from "../hooks/useOfficeData";
 import { useAllDispatches } from "../hooks/useDispatch";
+import { useSquadActivity } from "../hooks/useSquadActivity";
 import { determineRoom } from "../engine/roomAssignment";
 import type { AgentActivity } from "../types";
 
@@ -104,6 +105,7 @@ export function OfficeCanvas() {
   const { data: dispatches } = useAllDispatches();
   const { data: incidents } = useIncidents();
   const { data: tasks } = useTasks();
+  const squadActiveAgents = useSquadActivity();
   const { openPanel, closePanel, selectAgent, setHoveredEntity } = useOfficeStore();
   const selectedAgentId = useOfficeStore((s) => s.selectedAgentId);
   const meetingAgents = useOfficeStore((s) => s.meetingAgents);
@@ -217,10 +219,13 @@ export function OfficeCanvas() {
                (t.column === "in_progress" || t.column === "review")
       ) ?? [];
 
+      // Squad activity: agente com status "running" num squad → fixado na mesa
+      const isInSquad = squadActiveAgents.has(agentCfg.id) || squadActiveAgents.has(nameKey);
+
       // Simple activity
       activityMap.set(agentCfg.id, simpleActivity(
         statusData?.status ?? "idle",
-        dispatchData?.hasActive ?? false,
+        (dispatchData?.hasActive ?? false) || isInSquad,
         agentTasks.length > 0,
       ));
 
@@ -229,7 +234,7 @@ export function OfficeCanvas() {
         status: statusData?.status ?? "idle",
         isInMeeting: isMeetingAgent(agentCfg.id),
         hasActiveTasks: agentTasks.length > 0,
-        hasActiveDispatch: dispatchData?.hasActive ?? false,
+        hasActiveDispatch: (dispatchData?.hasActive ?? false) || isInSquad,
         summonedToRoom: state.agentSummons.get(agentCfg.id),
       });
 
