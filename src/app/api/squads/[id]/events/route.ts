@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyApiAuth } from "@/lib/apiAuth";
+import { guardApiRoute } from "@/lib/apiAuth";
 
 // POST /api/squads/[id]/events — agentes reportam progresso, handoffs, erros
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const body = await req.json();
@@ -90,11 +89,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 }
 
 // GET /api/squads/[id]/events — busca eventos recentes (para polling no MC)
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
   const { searchParams } = new URL(req.url);
   const since = searchParams.get("since"); // ISO timestamp para polling
   const run_id = searchParams.get("run_id");

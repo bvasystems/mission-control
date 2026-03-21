@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyApiAuth } from "@/lib/apiAuth";
+import { guardApiRoute } from "@/lib/apiAuth";
 
 // GET /api/squads/[id] — detalhes completos do squad
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const squadResult = await db.query(
@@ -50,11 +49,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 // PATCH /api/squads/[id] — atualiza status, nome, objetivo, leader
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const body = await req.json();
@@ -101,11 +99,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 }
 
 // DELETE /api/squads/[id] — remove squad (só se draft)
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const check = await db.query(`SELECT status FROM squads WHERE id = $1`, [id]);

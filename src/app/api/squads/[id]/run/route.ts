@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyApiAuth } from "@/lib/apiAuth";
+import { guardApiRoute } from "@/lib/apiAuth";
 
 // POST /api/squads/[id]/run — inicia uma execução do squad
 // João aprova com APROVADO_SQUAD | <nome>, Jota chama este endpoint
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -90,11 +89,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 }
 
 // GET /api/squads/[id]/run — histórico de runs
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = guardApiRoute(req); if (guard) return guard;
 
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const result = await db.query(

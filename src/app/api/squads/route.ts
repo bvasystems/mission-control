@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyApiAuth } from "@/lib/apiAuth";
+import { guardApiRoute } from "@/lib/apiAuth";
 
 // GET /api/squads — lista todos os squads
 export async function GET(req: NextRequest) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+  const guard = guardApiRoute(req); if (guard) return guard;
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status"); // filtro opcional
@@ -51,8 +50,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/squads — cria um novo squad (status=draft, aguarda aprovação)
 export async function POST(req: NextRequest) {
-  const auth = verifyApiAuth(req);
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: 401 });
+  const guard = guardApiRoute(req); if (guard) return guard;
 
   try {
     const body = await req.json();
