@@ -2,12 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guardApiRoute } from "@/lib/apiAuth";
 
+function normalizeAgentId(id?: string | null) {
+  if (!id) return null;
+  const normalized = id
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (["faisca", "faísca", "jota", "main"].includes(normalized)) return "main";
+  return id;
+}
+
 // GET /api/squads — lista todos os squads
 export async function GET(req: NextRequest) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
   const { searchParams } = new URL(req.url);
-  const status = searchParams.get("status"); // filtro opcional
+  const status = searchParams.get("status");
 
   try {
     let query = `
@@ -55,23 +66,25 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { name, objective, leader_id, members, created_by, metadata } = body;
+    const normalizedLeaderId = normalizeAgentId(leader_id);
+    const normalizedMembers = Array.isArray(members)
+      ? members.map((m) => ({ ...m, agent_id: normalizeAgentId(m.agent_id) }))
+      : [];
 
     if (!name || !objective) {
       return NextResponse.json({ error: "name e objective são obrigatórios" }, { status: 400 });
     }
 
-    // Cria o squad
     const squadResult = await db.query(
       `INSERT INTO squads (name, objective, leader_id, created_by, metadata)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [name, objective, leader_id || null, created_by || "jota", metadata || {}]
+      [name, objective, normalizedLeaderId || null, created_by || "jota", metadata || {}]
     );
     const squad = squadResult.rows[0];
 
-    // Adiciona membros se fornecidos
-    if (members && Array.isArray(members) && members.length > 0) {
-      for (const m of members) {
+    if (normalizedMembers.length > 0) {
+      for (const m of normalizedMembers) {
         await db.query(
           `INSERT INTO squad_members (squad_id, agent_id, role_in_squad, skills, order_index)
            VALUES ($1, $2, $3, $4, $5)`,

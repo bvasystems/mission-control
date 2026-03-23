@@ -2,6 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guardApiRoute } from "@/lib/apiAuth";
 
+function normalizeAgentId(id?: string | null) {
+  if (!id) return null;
+  const normalized = id
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (["faisca", "faísca", "jota", "main"].includes(normalized)) return "main";
+  return id;
+}
+
 // GET /api/squads/[id] — detalhes completos do squad
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = guardApiRoute(req); if (guard) return guard;
@@ -57,6 +68,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const body = await req.json();
     const { status, name, objective, leader_id, metadata } = body;
+    const normalizedLeaderId = normalizeAgentId(leader_id);
 
     const fields: string[] = [];
     const values: unknown[] = [];
@@ -65,16 +77,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (status !== undefined) {
       fields.push(`status = $${i++}`);
       values.push(status);
-      if (status === "active") {
-        fields.push(`started_at = NOW()`);
-      }
-      if (status === "completed" || status === "failed") {
-        fields.push(`completed_at = NOW()`);
-      }
+      if (status === "active") fields.push(`started_at = NOW()`);
+      if (status === "completed" || status === "failed") fields.push(`completed_at = NOW()`);
     }
     if (name !== undefined) { fields.push(`name = $${i++}`); values.push(name); }
     if (objective !== undefined) { fields.push(`objective = $${i++}`); values.push(objective); }
-    if (leader_id !== undefined) { fields.push(`leader_id = $${i++}`); values.push(leader_id); }
+    if (leader_id !== undefined) { fields.push(`leader_id = $${i++}`); values.push(normalizedLeaderId); }
     if (metadata !== undefined) { fields.push(`metadata = $${i++}`); values.push(metadata); }
 
     if (fields.length === 0) {
