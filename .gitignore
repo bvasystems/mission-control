@@ -40,27 +40,27 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Environment & Secrets (AIOX)
-.env
-.env.local
-.env.*.local
-*.key
+# AIOX
+.aiox-core/
+.aiox/
+AGENTS.md
 
-# Dependencies (AIOX)
-node_modules/
+# IDE & Editor configs
+.claude/
+.cursor/
+.codex/
+.gemini/
+.antigravity/
+.idea/
+*.swp
+Thumbs.db
 
-# Build & Logs (AIOX)
+# Build & Logs
 dist/
 build/
 *.log
 logs/
 
-# IDE & OS (AIOX)
-Thumbs.db
-.idea/
-*.swp
-
-# AIOX Local (AIOX)
-.aiox-core/local/
-.claude/settings.local.json
-.aiox/install-log.txt
+# Misc
+*.key
+test_query.js
