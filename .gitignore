@@ -39,3 +39,28 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# AIOX
+.aiox-core/
+.aiox/
+AGENTS.md
+
+# IDE & Editor configs
+.claude/
+.cursor/
+.codex/
+.gemini/
+.antigravity/
+.idea/
+*.swp
+Thumbs.db
+
+# Build & Logs
+dist/
+build/
+*.log
+logs/
+
+# Misc
+*.key
+test_query.js

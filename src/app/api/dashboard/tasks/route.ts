@@ -76,7 +76,6 @@ export async function POST(req: NextRequest) {
 
   try {
     // Generate DEM-* ID
-    const now = new Date();
     const boardParam = d.project_key ? d.project_key : "Global";
     const demIdPrefix = "DEM-" + Math.floor(Date.now() / 1000).toString().slice(-6) + "-";
 
