@@ -35,8 +35,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       [run_id, id, agent_id || null, event_type, message, payload || {}]
     );
 
-    // Atualiza status do membro se event_type for handoff ou completed
-    if (agent_id && event_type === "handoff") {
+    // Atualiza status do membro quando ele conclui sua etapa
+    if (agent_id && (event_type === "handoff" || event_type === "completed")) {
       await db.query(
         `UPDATE squad_members SET status = 'done', completed_at = NOW()
          WHERE squad_id = $1 AND agent_id = $2`,

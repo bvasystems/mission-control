@@ -92,6 +92,7 @@ const PANEL_CONFIG: Record<string, { title: string; icon: React.ReactNode; route
   meeting:        { title: "Sala de Reunião",    icon: <MessageSquare size={15} />,route: "/office" },
   "agent-detail": { title: "Controle do Agente", icon: <Bot size={15} />,         route: "/agents" },
   autonomous:     { title: "Faísca Autônomo",    icon: <Zap size={15} />,         route: "/office" },
+  "sofia-chat":   { title: "RH — Sofia",          icon: <Users size={15} />,       route: "/rh" },
 };
 
 // ── Agent Detail Panel (Chat-first layout) ──────────────────────────────────
@@ -1098,6 +1099,170 @@ function timeAgo(dateStr: string | null): string {
   return `${Math.floor(hours / 24)}d`;
 }
 
+// ── Sofia Chat Panel ─────────────────────────────────────────────────────────────────
+
+type SofiaMessage = {
+  role: "user" | "sofia";
+  text: string;
+  action?: string | null;
+  actionResult?: Record<string, unknown> | null;
+  ts: number;
+};
+
+function SofiaChat() {
+  const [messages, setMessages] = useState<SofiaMessage[]>([
+    {
+      role: "sofia",
+      text: "Olá. Sou a Sofia, responsável por RH e governance do time.\n\nPosso ajudar com:\n\u2022 Contratar novo agente\n\u2022 Criar um squad\n\u2022 Ver status da equipe\n\u2022 Avaliar ou promover agente\n\nO que você precisa?",
+      ts: Date.now(),
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || loading) return;
+    setInput("");
+    setMessages((prev) => [...prev, { role: "user", text, ts: Date.now() }]);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/office/sofia-chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-mc-token": process.env.NEXT_PUBLIC_MC_TOKEN || "",
+        },
+        body: JSON.stringify({ message: text }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "sofia",
+            text: data.data.response,
+            action: data.data.action,
+            actionResult: data.data.actionResult,
+            ts: Date.now(),
+          },
+        ]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { role: "sofia", text: `Erro: ${data.error || "resposta inválida"}`, ts: Date.now() },
+        ]);
+      }
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { role: "sofia", text: `Falha de conexão: ${String(err)}`, ts: Date.now() },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const actionLabel: Record<string, string> = {
+    hire: "✅ Contratação registrada",
+    create_squad: "✅ Squad criado",
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="flex items-center gap-3 p-4 border-b border-zinc-800">
+        <div className="w-9 h-9 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-sm">
+          S
+        </div>
+        <div>
+          <p className="text-white font-semibold text-sm">Sofia</p>
+          <p className="text-zinc-400 text-xs">Recursos Humanos — Governance</p>
+        </div>
+        <div className="ml-auto w-2 h-2 rounded-full bg-emerald-500" />
+      </div>
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {messages.map((m, i) => (
+          <div key={i} className={`flex gap-2 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+            {m.role === "sofia" && (
+              <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5">
+                S
+              </div>
+            )}
+            <div className={`max-w-[85%] space-y-1.5`}>
+              <div
+                className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                  m.role === "user"
+                    ? "bg-indigo-600 text-white rounded-tr-sm"
+                    : "bg-zinc-800 text-zinc-200 rounded-tl-sm"
+                }`}
+              >
+                {m.text}
+              </div>
+              {m.action && m.actionResult && (
+                <div className="flex items-center gap-1.5 px-1">
+                  <CheckCircle2 size={12} className="text-emerald-400 shrink-0" />
+                  <span className="text-xs text-emerald-400">
+                    {actionLabel[m.action] || `Ação: ${m.action}`}
+                    {m.actionResult.squad_id ? ` — ID: ${String(m.actionResult.squad_id)}` : ""}
+                    {m.actionResult.hire_request_id ? ` — REQ: ${String(m.actionResult.hire_request_id)}` : ""}
+                    {(m.actionResult.hired_agents as string[] | undefined)?.length
+                      ? ` — ${(m.actionResult.hired_agents as string[]).length} agente(s) em onboarding`
+                      : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        {loading && (
+          <div className="flex gap-2 justify-start">
+            <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+              S
+            </div>
+            <div className="bg-zinc-800 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-2">
+              <Loader2 size={14} className="animate-spin text-purple-400" />
+              <span className="text-zinc-400 text-sm">Processando...</span>
+            </div>
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {/* Input */}
+      <div className="p-4 border-t border-zinc-800">
+        <div className="flex gap-2">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
+            placeholder="Ex: Preciso de um squad de conteudo..."
+            className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
+            disabled={loading}
+          />
+          <button
+            onClick={send}
+            disabled={loading || !input.trim()}
+            className="p-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition-colors"
+          >
+            <Send size={16} className="text-white" />
+          </button>
+        </div>
+        <p className="text-zinc-600 text-xs mt-2 text-center">
+          Sofia não executa sem confirmação para promoções L3+
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // ── Panel content router ─────────────────────────────────────────────────────
 
 function PanelContent({ panel, data }: { panel: PanelType; data: Record<string, unknown> | null }) {
@@ -1109,6 +1274,7 @@ function PanelContent({ panel, data }: { panel: PanelType; data: Record<string, 
     case "stats":        return <StatsPanel />;
     case "meeting":      return <MeetingPanel />;
     case "autonomous":   return <AutonomousPanel />;
+    case "sofia-chat":    return <SofiaChat />;
     case "agent-detail": return <AgentDetailPanel agentId={(data?.agentId as string) ?? ""} />;
     case "kanban":
       return (

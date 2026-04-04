@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       params.push(status);
     }
 
-    query += ` GROUP BY s.id, a.name ORDER BY s.created_at DESC`;
+    query += ` GROUP BY s.id, s.name, s.objective, s.status, s.leader_id, s.created_by, s.metadata, s.created_at, s.started_at, s.completed_at, a.name ORDER BY s.created_at DESC`;
 
     const result = await db.query(query, params);
     return NextResponse.json({ squads: result.rows });

@@ -93,8 +93,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       // Usa loopback para evitar Cloudflare e garantir token correto
       MC_URL:       "http://localhost:3000",
       MC_TOKEN:     mcToken,
-      BRIDGE_URL:   process.env.BRIDGE_URL   || "http://localhost:8788",
-      BRIDGE_TOKEN: process.env.BRIDGE_TOKEN || "",
+      BRIDGE_URL:   process.env.BRIDGE_URL   || "http://127.0.0.1:8788",
+      BRIDGE_TOKEN: process.env.BRIDGE_TOKEN || "DY2-o4XZzmAw18il1vh_c0ypGstHnOpYeBWGYOhheJo",
       PATH:         process.env.PATH || "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     };
     const child = spawn("python3", [orchestratorPath, "--squad-id", id, "--run-id", String(run.id)], {

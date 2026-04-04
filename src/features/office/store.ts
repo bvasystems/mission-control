@@ -11,6 +11,7 @@ export type PanelType =
   | "agent-detail"
   | "meeting"
   | "autonomous"
+  | "sofia-chat"
   | null;
 
 interface OfficeState {

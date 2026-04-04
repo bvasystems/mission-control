@@ -30,6 +30,8 @@ const ROOM_PANEL_MAP: Record<string, PanelType> = {
   "operacoes": "stats",
   "sala-reuniao": "meeting",
   "copa": "stats",
+  "rh": "sofia-chat",
+  "marketing": "agents",
 };
 
 // ── Simple activity from status/dispatch ──────────────────────────────────────

@@ -10,7 +10,7 @@ const DEPARTMENT_ROOMS: Record<string, { room: string; spawnX: number; spawnY: n
   desenvolvimento: { room: "desenvolvimento", spawnX: 350, spawnY: 472 },
   operacoes:     { room: "operacoes",     spawnX: 700, spawnY: 495 },
   design:        { room: "design",        spawnX: 350, spawnY: 350 },
-  marketing:     { room: "diretoria",     spawnX: 600, spawnY: 280 },
+  marketing:     { room: "marketing",     spawnX: 220, spawnY: 1120 },
   rh:            { room: "rh",            spawnX: 660, spawnY: 760 },
 };
 
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     name,
     role,
     department,
-    model: model || "anthropic/claude-sonnet-4-6",
+    model: model || "openai/gpt-5.4",
     skinColor: body.skinColor || palette.skinColor,
     shirtColor: body.shirtColor || palette.shirtColor,
     hairColor: body.hairColor || palette.hairColor,
