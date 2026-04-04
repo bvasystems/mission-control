@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guardApiRoute } from "@/lib/apiAuth";
 
-// POST /api/squads/[id]/events — agentes reportam progresso, handoffs, erros
+// POST /api/squads/[id]/events — agentes reportam progresso, handoffs, erros (v2)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
@@ -35,50 +35,46 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       [run_id, id, agent_id || null, event_type, message, payload || {}]
     );
 
-    // Atualiza status do membro quando ele conclui sua etapa
+    // Atualiza status do membro (v2)
     if (agent_id && (event_type === "handoff" || event_type === "completed")) {
       await db.query(
-        `UPDATE squad_members SET status = 'done', completed_at = NOW()
+        `UPDATE squad_members_v2 SET status = 'done', completed_at = NOW()
          WHERE squad_id = $1 AND agent_id = $2`,
         [id, agent_id]
-      );
+      ).catch(() => null);
     }
     if (agent_id && event_type === "blocked") {
       await db.query(
-        `UPDATE squad_members SET status = 'blocked'
+        `UPDATE squad_members_v2 SET status = 'blocked'
          WHERE squad_id = $1 AND agent_id = $2`,
         [id, agent_id]
-      );
+      ).catch(() => null);
     }
-    if (agent_id && event_type === "progress" && payload?.started) {
+    if (agent_id && event_type === "progress" && (payload as Record<string, unknown>)?.started) {
       await db.query(
-        `UPDATE squad_members SET status = 'running', started_at = NOW()
+        `UPDATE squad_members_v2 SET status = 'running', started_at = NOW()
          WHERE squad_id = $1 AND agent_id = $2 AND status = 'idle'`,
         [id, agent_id]
-      );
+      ).catch(() => null);
     }
 
-    // Se event_type for "completed", fecha o run
+    // Fecha run e squad quando completo
     if (event_type === "completed") {
       await db.query(
-        `UPDATE squad_runs SET status = 'completed', completed_at = NOW(),
-         duration_ms = EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000,
-         output = $1
-         WHERE id = $2`,
-        [payload?.output || {}, run_id]
-      );
+        `UPDATE squad_runs SET status = 'completed', completed_at = NOW() WHERE id = $1`,
+        [run_id]
+      ).catch(() => null);
       await db.query(
-        `UPDATE squads SET status = 'completed', completed_at = NOW() WHERE id = $1`,
+        `UPDATE squads_v2 SET status = 'completed', completed_at = NOW() WHERE id = $1`,
         [id]
-      );
+      ).catch(() => null);
     }
 
     if (event_type === "error") {
       await db.query(
-        `UPDATE squad_runs SET status = 'failed', completed_at = NOW(), error = $1
-         WHERE id = $2`,
-        [message, run_id]
-      );
+        `UPDATE squad_runs SET status = 'failed', completed_at = NOW() WHERE id = $1`,
+        [run_id]
+      ).catch(() => null);
     }
 
     return NextResponse.json({ event: event.rows[0] }, { status: 201 });
@@ -88,31 +84,31 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 }
 
-// GET /api/squads/[id]/events — busca eventos recentes (para polling no MC)
+// GET /api/squads/[id]/events — eventos recentes para polling (v2)
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
   const { id } = await params;
   const { searchParams } = new URL(req.url);
-  const since = searchParams.get("since"); // ISO timestamp para polling
+  const since  = searchParams.get("since");
   const run_id = searchParams.get("run_id");
 
   try {
     let query = `
-      SELECT e.*, a.name AS agent_name
+      SELECT e.*, COALESCE(a.name, e.agent_id) AS agent_name
       FROM squad_events e
-      LEFT JOIN agents_status a ON e.agent_id = a.id
+      LEFT JOIN agents a ON a.id = e.agent_id
       WHERE e.squad_id = $1
     `;
-    const queryParams: unknown[] = [id];
+    const qParams: unknown[] = [id];
     let i = 2;
 
-    if (run_id) { query += ` AND e.run_id = $${i++}`; queryParams.push(run_id); }
-    if (since) { query += ` AND e.created_at > $${i++}`; queryParams.push(since); }
+    if (run_id) { query += ` AND e.run_id = $${i++}`; qParams.push(run_id); }
+    if (since)  { query += ` AND e.created_at > $${i++}`; qParams.push(since); }
 
     query += ` ORDER BY e.created_at DESC LIMIT 50`;
 
-    const result = await db.query(query, queryParams);
+    const result = await db.query(query, qParams);
     return NextResponse.json({ events: result.rows });
   } catch (e) {
     console.error("[squads/[id]/events GET] error:", e);

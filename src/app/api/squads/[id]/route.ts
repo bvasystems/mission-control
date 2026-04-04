@@ -2,18 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guardApiRoute } from "@/lib/apiAuth";
 
-function normalizeAgentId(id?: string | null) {
-  if (!id) return null;
-  const normalized = id
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (["faisca", "faísca", "jota", "main"].includes(normalized)) return "main";
-  return id;
-}
-
-// GET /api/squads/[id] — detalhes completos do squad
+// GET /api/squads/[id] — detalhes completos do squad (v2)
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
@@ -21,9 +10,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   try {
     const squadResult = await db.query(
-      `SELECT s.*, a.name AS leader_name
-       FROM squads s
-       LEFT JOIN agents_status a ON s.leader_id = a.id
+      `SELECT s.*, COALESCE(a.name, s.leader_id) AS leader_name
+       FROM squads_v2 s
+       LEFT JOIN agents a ON a.id = s.leader_id
        WHERE s.id = $1`,
       [id]
     );
@@ -35,9 +24,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const squad = squadResult.rows[0];
 
     const membersResult = await db.query(
-      `SELECT sm.*, ag.name AS agent_name, ag.role, ag.department, ag.level_name
-       FROM squad_members sm
-       JOIN agents_status ag ON sm.agent_id = ag.id
+      `SELECT sm.*, COALESCE(ag.name, sm.agent_id) AS agent_name,
+              ag.role, ag.department, ag.level_name
+       FROM squad_members_v2 sm
+       LEFT JOIN agents ag ON ag.id = sm.agent_id
        WHERE sm.squad_id = $1
        ORDER BY sm.order_index`,
       [id]
@@ -46,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const runsResult = await db.query(
       `SELECT * FROM squad_runs WHERE squad_id = $1 ORDER BY started_at DESC LIMIT 10`,
       [id]
-    );
+    ).catch(() => ({ rows: [] }));
 
     return NextResponse.json({
       squad,
@@ -59,7 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-// PATCH /api/squads/[id] — atualiza status, nome, objetivo, leader
+// PATCH /api/squads/[id] — atualiza status ou dados do squad (v2)
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
@@ -67,38 +57,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     const body = await req.json();
-    const { status, name, objective, leader_id, metadata } = body;
-    const normalizedLeaderId = normalizeAgentId(leader_id);
+    const { status, name, objective } = body;
 
-    const fields: string[] = [];
-    const values: unknown[] = [];
-    let i = 1;
+    const sets: string[] = [];
+    const vals: unknown[] = [];
 
-    if (status !== undefined) {
-      fields.push(`status = $${i++}`);
-      values.push(status);
-      if (status === "active") fields.push(`started_at = NOW()`);
-      if (status === "completed" || status === "failed") fields.push(`completed_at = NOW()`);
-    }
-    if (name !== undefined) { fields.push(`name = $${i++}`); values.push(name); }
-    if (objective !== undefined) { fields.push(`objective = $${i++}`); values.push(objective); }
-    if (leader_id !== undefined) { fields.push(`leader_id = $${i++}`); values.push(normalizedLeaderId); }
-    if (metadata !== undefined) { fields.push(`metadata = $${i++}`); values.push(metadata); }
+    if (status) { vals.push(status); sets.push(`status = $${vals.length}`); }
+    if (name)   { vals.push(name);   sets.push(`name = $${vals.length}`); }
+    if (objective) { vals.push(objective); sets.push(`objective = $${vals.length}`); }
 
-    if (fields.length === 0) {
+    if (sets.length === 0) {
       return NextResponse.json({ error: "Nenhum campo para atualizar" }, { status: 400 });
     }
 
-    values.push(id);
-    const result = await db.query(
-      `UPDATE squads SET ${fields.join(", ")} WHERE id = $${i} RETURNING *`,
-      values
+    vals.push(id);
+    await db.query(
+      `UPDATE squads_v2 SET ${sets.join(", ")} WHERE id = $${vals.length}`,
+      vals
     );
 
-    if (result.rows.length === 0) {
-      return NextResponse.json({ error: "Squad não encontrado" }, { status: 404 });
-    }
-
+    const result = await db.query(`SELECT * FROM squads_v2 WHERE id = $1`, [id]);
     return NextResponse.json({ squad: result.rows[0] });
   } catch (e) {
     console.error("[squads/[id] PATCH] error:", e);
@@ -106,22 +84,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-// DELETE /api/squads/[id] — remove squad (só se draft)
+// DELETE /api/squads/[id]
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
   const { id } = await params;
 
   try {
-    const check = await db.query(`SELECT status FROM squads WHERE id = $1`, [id]);
-    if (check.rows.length === 0) {
-      return NextResponse.json({ error: "Squad não encontrado" }, { status: 404 });
-    }
-    if (check.rows[0].status === "active") {
-      return NextResponse.json({ error: "Não é possível excluir squad ativo" }, { status: 409 });
-    }
-
-    await db.query(`DELETE FROM squads WHERE id = $1`, [id]);
+    await db.query(`DELETE FROM squads_v2 WHERE id = $1`, [id]);
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[squads/[id] DELETE] error:", e);

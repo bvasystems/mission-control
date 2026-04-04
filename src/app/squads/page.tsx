@@ -16,8 +16,7 @@ const fetcher = (url: string) =>
 // ── Status config ──────────────────────────────────────────────────────────────
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType; dot: string }> = {
   draft:     { label: "Draft",     color: "text-zinc-400 bg-zinc-800 border-zinc-700",     icon: Clock,         dot: "bg-zinc-500" },
-  active:    { label: "Ativo",     color: "text-emerald-400 bg-emerald-950 border-emerald-800", icon: Radio,     dot: "bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" },
-  paused:    { label: "Pausado",   color: "text-amber-400 bg-amber-950 border-amber-800",   icon: Pause,         dot: "bg-amber-400" },
+  running:   { label: "Ativo",     color: "text-emerald-400 bg-emerald-950 border-emerald-800", icon: Radio,     dot: "bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" },
   completed: { label: "Concluído", color: "text-blue-400 bg-blue-950 border-blue-800",      icon: CheckCircle2,  dot: "bg-blue-400" },
   failed:    { label: "Falhou",    color: "text-red-400 bg-red-950 border-red-800",         icon: XCircle,       dot: "bg-red-400" },
 };

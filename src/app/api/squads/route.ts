@@ -2,18 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guardApiRoute } from "@/lib/apiAuth";
 
-function normalizeAgentId(id?: string | null) {
-  if (!id) return null;
-  const normalized = id
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (["faisca", "faísca", "jota", "main"].includes(normalized)) return "main";
-  return id;
-}
-
-// GET /api/squads — lista todos os squads
+// GET /api/squads — lista todos os squads (v2)
 export async function GET(req: NextRequest) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
@@ -21,37 +10,40 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get("status");
 
   try {
-    let query = `
-      SELECT
-        s.*,
-        a.name AS leader_name,
-        COUNT(DISTINCT sm.id) AS member_count,
-        json_agg(
-          json_build_object(
-            'id', sm.id,
-            'agent_id', sm.agent_id,
-            'agent_name', ag.name,
-            'role_in_squad', sm.role_in_squad,
-            'skills', sm.skills,
-            'order_index', sm.order_index,
-            'status', sm.status
-          ) ORDER BY sm.order_index
-        ) FILTER (WHERE sm.id IS NOT NULL) AS members
-      FROM squads s
-      LEFT JOIN agents_status a ON s.leader_id = a.id
-      LEFT JOIN squad_members sm ON sm.squad_id = s.id
-      LEFT JOIN agents_status ag ON sm.agent_id = ag.id
-    `;
-
     const params: unknown[] = [];
+    let where = "";
     if (status) {
-      query += ` WHERE s.status = $1`;
+      where = "WHERE s.status = $1";
       params.push(status);
     }
 
-    query += ` GROUP BY s.id, s.name, s.objective, s.status, s.leader_id, s.created_by, s.metadata, s.created_at, s.started_at, s.completed_at, a.name ORDER BY s.created_at DESC`;
+    const result = await db.query(
+      `SELECT
+         s.id, s.name, s.objective, s.status, s.leader_id,
+         s.created_by, s.created_at, s.started_at, s.completed_at,
+         a.name AS leader_name,
+         COUNT(DISTINCT sm.id) AS member_count,
+         json_agg(
+           json_build_object(
+             'id',           sm.id,
+             'agent_id',     sm.agent_id,
+             'agent_name',   COALESCE(ag.name, sm.agent_id),
+             'role_in_squad',sm.role_in_squad,
+             'order_index',  sm.order_index,
+             'status',       sm.status
+           ) ORDER BY sm.order_index
+         ) FILTER (WHERE sm.id IS NOT NULL) AS members
+       FROM squads_v2 s
+       LEFT JOIN agents        a  ON a.id  = s.leader_id
+       LEFT JOIN squad_members_v2 sm ON sm.squad_id = s.id
+       LEFT JOIN agents        ag ON ag.id = sm.agent_id
+       ${where}
+       GROUP BY s.id, s.name, s.objective, s.status, s.leader_id,
+                s.created_by, s.created_at, s.started_at, s.completed_at, a.name
+       ORDER BY s.created_at DESC`,
+      params
+    );
 
-    const result = await db.query(query, params);
     return NextResponse.json({ squads: result.rows });
   } catch (e) {
     console.error("[squads GET] error:", e);
@@ -59,41 +51,52 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/squads — cria um novo squad (status=draft, aguarda aprovação)
+// POST /api/squads — cria novo squad (v2)
 export async function POST(req: NextRequest) {
   const guard = guardApiRoute(req); if (guard) return guard;
 
   try {
     const body = await req.json();
-    const { name, objective, leader_id, members, created_by, metadata } = body;
-    const normalizedLeaderId = normalizeAgentId(leader_id);
-    const normalizedMembers = Array.isArray(members)
-      ? members.map((m) => ({ ...m, agent_id: normalizeAgentId(m.agent_id) }))
-      : [];
+    const {
+      name,
+      objective,
+      leader_id = "faisca",
+      created_by = "agent",
+      members = [],
+    } = body;
 
     if (!name || !objective) {
       return NextResponse.json({ error: "name e objective são obrigatórios" }, { status: 400 });
     }
 
-    const squadResult = await db.query(
-      `INSERT INTO squads (name, objective, leader_id, created_by, metadata)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [name, objective, normalizedLeaderId || null, created_by || "jota", metadata || {}]
+    const squadId = `squad-${Date.now()}`;
+    await db.query(
+      `INSERT INTO squads_v2 (id, name, objective, leader_id, created_by, status, created_at)
+       VALUES ($1, $2, $3, $4, $5, 'draft', NOW())`,
+      [squadId, name, objective, leader_id, created_by]
     );
-    const squad = squadResult.rows[0];
 
-    if (normalizedMembers.length > 0) {
-      for (const m of normalizedMembers) {
+    if (members.length > 0) {
+      for (let i = 0; i < members.length; i++) {
+        const m = members[i];
+        const memberId = `sm-${Date.now()}-${i}`;
         await db.query(
-          `INSERT INTO squad_members (squad_id, agent_id, role_in_squad, skills, order_index)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [squad.id, m.agent_id, m.role_in_squad, m.skills || [], m.order_index ?? 0]
-        );
+          `INSERT INTO squad_members_v2 (id, squad_id, agent_id, role_in_squad, order_index, status)
+           VALUES ($1, $2, $3, $4, $5, 'pending')
+           ON CONFLICT DO NOTHING`,
+          [memberId, squadId, m.agent_id, m.role_in_squad || m.role || "", i + 1]
+        ).catch(() => null);
       }
     }
 
-    return NextResponse.json({ squad }, { status: 201 });
+    // Retorna o squad recém-criado
+    const result = await db.query(
+      `SELECT s.*, a.name AS leader_name FROM squads_v2 s
+       LEFT JOIN agents a ON a.id = s.leader_id WHERE s.id = $1`,
+      [squadId]
+    );
+
+    return NextResponse.json({ squad: result.rows[0] }, { status: 201 });
   } catch (e) {
     console.error("[squads POST] error:", e);
     return NextResponse.json({ error: "DB error" }, { status: 500 });
